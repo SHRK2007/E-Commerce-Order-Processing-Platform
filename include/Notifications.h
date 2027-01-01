@@ -5,7 +5,6 @@
 #include <string>
 using namespace std;
 
-// Class 1: Stores user contact details and notification preferences
 class UserContact {
 private:
     string userName;
@@ -15,12 +14,8 @@ private:
 
 public:
     UserContact(string name = "User", string mail = "user@example.com",
-                string ph = "0300-0000000", string pref = "Email") {
-        userName = name;
-        email = mail;
-        phone = ph;
-        preferredChannel = pref;
-    }
+                string ph = "0300-0000000", string pref = "Email")
+        : userName(name), email(mail), phone(ph), preferredChannel(pref) {}
 
     string getUserName() { return userName; }
     string getEmail() { return email; }
@@ -28,84 +23,93 @@ public:
     string getPreferredChannel() { return preferredChannel; }
 };
 
-// Class 2: Represents the notification event and message content
 class NotificationMessage {
 private:
     string eventType;
     string messageBody;
 
 public:
-    NotificationMessage(string event = "OrderUpdate", string body = "Your order status changed.") {
-        eventType = event;
-        messageBody = body;
-    }
+    NotificationMessage(string event = "OrderUpdate", string body = "Your order status changed.")
+        : eventType(event), messageBody(body) {}
 
     string getFormattedMessage() {
         return "[" + eventType + "] " + messageBody;
     }
 };
 
-// Class 3: Handles sending Email notifications
-class EmailChannel {
-private:
-    string smtpServer;
+class NotificationChannel {
+protected:
+    string providerName;
 
 public:
-    EmailChannel(string server = "smtp.ecommerce.com") {
-        smtpServer = server;
-    }
+    NotificationChannel(string provider = "Default") : providerName(provider) {}
+    virtual void send(UserContact& user, NotificationMessage& msg) = 0;
+    virtual ~NotificationChannel() {}
+};
 
-    void sendEmail(UserContact user, NotificationMessage msg) {
-        cout << "[Email via " << smtpServer << "] To: " << user.getEmail()
+class EmailChannel: public NotificationChannel {
+public:
+    EmailChannel(string server = "smtp.ecommerce.com") : NotificationChannel(server) {}
+
+    void send(UserContact& user, NotificationMessage& msg) override {
+        cout << "[Email via " << providerName << "] To: " << user.getEmail()
              << " | " << msg.getFormattedMessage() << endl;
     }
 };
 
-// Class 4: Handles sending SMS notifications
-class SMSChannel {
-private:
-    string gatewayName;
-
+class SMSChannel: public NotificationChannel {
 public:
-    SMSChannel(string gateway = "TwilioPK") {
-        gatewayName = gateway;
-    }
+    SMSChannel(string gateway = "TwilioPK") : NotificationChannel(gateway) {}
 
-    void sendSMS(UserContact user, NotificationMessage msg) {
-        cout << "[SMS via " << gatewayName << "] To: " << user.getPhone()
+    void send(UserContact& user, NotificationMessage& msg) override {
+        cout << "[SMS via " << providerName << "] To: " << user.getPhone()
              << " | " << msg.getFormattedMessage() << endl;
     }
 };
 
-// Class 5: Handles sending mobile app Push notifications
-class PushChannel {
-private:
-    string appName;
-
+class PushChannel : public NotificationChannel {
 public:
-    PushChannel(string app = "ShopEase App") {
-        appName = app;
-    }
+    PushChannel(string app = "ShopEase App") : NotificationChannel(app) {}
 
-    void sendPush(UserContact user, NotificationMessage msg) {
-        cout << "[Push - " << appName << "] User: " << user.getUserName()
+    void send(UserContact& user, NotificationMessage& msg) override {
+        cout << "[Push - " << providerName << "] User: " << user.getUserName()
              << " | " << msg.getFormattedMessage() << endl;
     }
 };
 
-// Demo function to be called from main.cpp
+class NotificationService {
+private:
+    NotificationMessage lastMessage;
+    UserContact* activeUser;
+
+public:
+    NotificationService(UserContact* user = nullptr) : activeUser(user) {}
+
+    void setUser(UserContact* user) {
+        activeUser = user;
+    }
+
+    void dispatch(NotificationChannel& channel, NotificationMessage msg) {
+        lastMessage = msg;
+        if (activeUser != nullptr) {
+            channel.send(*activeUser, lastMessage);
+        }
+    }
+};
+
 inline void runNotificationsDemo() {
     cout << "\n================ NOTIFICATION ENGINE MODULE ================" << endl;
     UserContact user("Taimoor", "taimoorahmadwork69@gmail.com", "0300-1234567", "All");
     NotificationMessage msg("OrderDispatched", "Your Order #1001 has been dispatched!");
 
+    NotificationService service(&user);
     EmailChannel email;
     SMSChannel sms;
     PushChannel push;
 
-    email.sendEmail(user, msg);
-    sms.sendSMS(user, msg);
-    push.sendPush(user, msg);
+    service.dispatch(email, msg);
+    service.dispatch(sms, msg);
+    service.dispatch(push, msg);
 }
 
 #endif
