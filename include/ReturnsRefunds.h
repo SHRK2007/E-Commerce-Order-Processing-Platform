@@ -5,42 +5,30 @@
 #include <string>
 using namespace std;
 
-// Class 1: Validates whether the return falls within the allowed policy window
 class ReturnPolicy {
-private:
     int maxReturnDays;
-
 public:
-    ReturnPolicy(int days = 14) {
-        maxReturnDays = days;
-    }
+    ReturnPolicy(int days = 14) : maxReturnDays(days) {}
 
-    bool isEligible(int daysSincePurchase) {
-        if (daysSincePurchase <= maxReturnDays) {
-            cout << "[Policy] Return eligible (" << daysSincePurchase
-                 << " days <= " << maxReturnDays << " days limit)." << endl;
-            return true;
-        }
-        cout << "[Policy] Return rejected (exceeded " << maxReturnDays << " days limit)." << endl;
-        return false;
+    bool isEligible(int days) {
+        bool eligible = days <= maxReturnDays;
+        if (eligible)
+            cout << "[Policy] Return eligible (" << days << " days <= "
+                 << maxReturnDays << " days limit)." << endl;
+        else
+            cout << "[Policy] Return rejected (exceeded "
+                 << maxReturnDays << " days limit)." << endl;
+        return eligible;
     }
 };
 
-// Class 2: Represents a customer's return request and reason code
 class ReturnRequest {
-private:
-    int requestId;
-    int orderId;
-    string reasonCode;
-    string status;
-
+    int requestId, orderId;
+    string reasonCode, status;
 public:
-    ReturnRequest(int reqId, int ordId, string reason) {
-        requestId = reqId;
-        orderId = ordId;
-        reasonCode = reason;
-        status = "Submitted";
-    }
+    ReturnRequest(int reqId, int ordId, string reason)
+        : requestId(reqId), orderId(ordId), reasonCode(reason),
+          status("Submitted") {}
 
     void updateStatus(string newStatus) {
         status = newStatus;
@@ -51,62 +39,29 @@ public:
     string getReason() { return reasonCode; }
 };
 
-// Class 3: Inspects returned item condition before approving refund
 class QualityInspection {
-private:
     string inspectorName;
-    bool passed;
-
 public:
-    QualityInspection(string inspector = "Supervisor_1") {
-        inspectorName = inspector;
-        passed = false;
-    }
+    QualityInspection(string name = "Supervisor_1") : inspectorName(name) {}
 
-    bool inspectItem(string itemCondition) {
-        if (itemCondition == "Unopened" || itemCondition == "Defective") {
-            passed = true;
+    bool inspectItem(string condition) {
+        bool passed = condition == "Unopened" || condition == "Defective";
+        if (passed)
             cout << "[Inspection] Passed by " << inspectorName
-                 << " (Condition: " << itemCondition << ")." << endl;
-        } else {
-            passed = false;
+                 << " (Condition: " << condition << ")." << endl;
+        else
             cout << "[Inspection] Failed by " << inspectorName
                  << " (Customer damaged item)." << endl;
-        }
         return passed;
     }
 };
 
-// Class 4: Processes and approves the refund amount
-class RefundProcessor {
-private:
-    double refundAmount;
-    string refundStatus;
-
-public:
-    RefundProcessor(double amount = 0.0) {
-        refundAmount = amount;
-        refundStatus = "Pending";
-    }
-
-    double approveRefund() {
-        refundStatus = "Refunded";
-        cout << "[Refund] Status: " << refundStatus << " | Amount: $" << refundAmount << endl;
-        return refundAmount;
-    }
-};
-
-// Class 5: Credits the refunded money back into the buyer's digital wallet
 class DigitalWallet {
-private:
     string ownerName;
     double balance;
-
 public:
-    DigitalWallet(string owner = "Customer", double initialBalance = 0.0) {
-        ownerName = owner;
-        balance = initialBalance;
-    }
+    DigitalWallet(string owner = "Customer", double amount = 0)
+        : ownerName(owner), balance(amount) {}
 
     void creditAmount(double amount) {
         balance += amount;
@@ -115,24 +70,55 @@ public:
     }
 };
 
-// Demo function to be called from main.cpp
-inline void runReturnsRefundsDemo() {
-    cout << "\n================ RETURNS & REFUNDS MODULE ================" << endl;
-    ReturnPolicy policy(14);
-    ReturnRequest req(501, 1001, "DEFECTIVE_ITEM");
+class RefundProcessor {
+    double refundAmount;
+    ReturnRequest* request;       // Association
+    ReturnPolicy policy;          // Composition
+    QualityInspection inspection; // Composition
+public:
+    RefundProcessor(double amount = 0, ReturnRequest* req = nullptr)
+        : refundAmount(amount), request(req), policy(14),
+          inspection("Inspector Bilal") {}
 
-    if (policy.isEligible(5)) {
-        req.updateStatus("Under Inspection");
-        QualityInspection qc("Inspector Bilal");
-        if (qc.inspectItem("Defective")) {
-            req.updateStatus("Approved");
-            RefundProcessor processor(45.0);
-            double refunded = processor.approveRefund();
+    virtual ~RefundProcessor() = default;
 
-            DigitalWallet wallet("Syed Haider Raza Kazmi", 10.0);
-            wallet.creditAmount(refunded);
+    virtual double approveRefund() {
+        cout << "[Refund] Status: Refunded | Amount: $" << refundAmount << endl;
+        return refundAmount;
+    }
+
+    void processReturn(int days, string condition) {
+        if (request && policy.isEligible(days)) {
+            request->updateStatus("Under Inspection");
+            if (inspection.inspectItem(condition)) {
+                request->updateStatus("Approved");
+                approveRefund();
+            }
         }
     }
+};
+
+// Inheritance
+class WalletRefundProcessor : public RefundProcessor {
+    DigitalWallet* wallet; // Aggregation
+public:
+    WalletRefundProcessor(double amount, ReturnRequest* req, DigitalWallet* w)
+        : RefundProcessor(amount, req), wallet(w) {}
+
+    double approveRefund() override {
+        double amount = RefundProcessor::approveRefund();
+        if (wallet)
+            wallet->creditAmount(amount);
+        return amount;
+    }
+};
+
+inline void runReturnsRefundsDemo() {
+    cout << "\n================ RETURNS & REFUNDS MODULE ================" << endl;
+    ReturnRequest req(501, 1001, "DEFECTIVE_ITEM");
+    DigitalWallet wallet("Syed Haider Raza Kazmi", 10);
+    WalletRefundProcessor processor(45, &req, &wallet);
+    processor.processReturn(5, "Defective");
 }
 
 #endif
