@@ -7,7 +7,7 @@
 #include <memory>
 using namespace std;
 
-// Class 1: Represents the courier/delivery partner assigned to the order
+// Class 1: Represents the courier/delivery partner assigned to order
 class CourierPartner {
 private:
     string courierName;
